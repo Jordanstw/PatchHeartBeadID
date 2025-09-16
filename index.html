@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Heartbeat Patch — Authenticator Setup Demo</title>
+  <style>
+    :root{--accent:#e11d48;--bg:#0f172a;--card:#0b1220;--muted:#94a3b8}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial}
+    body{background:linear-gradient(180deg,#071021 0%, #07162a 60%);color:#e6eef8;display:flex;align-items:center;justify-content:center;padding:24px}
+    .card{width:960px;max-width:100%;background:radial-gradient(1000px 300px at 10% 10%, rgba(255,255,255,0.02), transparent),var(--card);border-radius:16px;padding:24px;box-shadow:0 10px 30px rgba(2,6,23,0.6);display:grid;grid-template-columns:360px 1fr;gap:20px}
+    h1{font-size:20px;margin:0 0 6px}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+    .panel{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);padding:16px;border-radius:12px}
+
+    /* left column */
+    .device{display:flex;flex-direction:column;gap:14px}
+    .patch{height:160px;border-radius:12px;background:linear-gradient(180deg,#062038,#08314a);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.02)}
+    .heartbeat{display:flex;align-items:center;gap:12px}
+    .pulse{width:64px;height:64px;border-radius:50%;background:linear-gradient(180deg,var(--accent),#fb7185);display:grid;place-items:center;box-shadow:0 8px 20px rgba(225,29,72,0.18)}
+    .pulse .icon{font-size:24px}
+    .rate{font-weight:600;font-size:22px}
+    .controls{display:flex;gap:8px}
+    button{background:transparent;border:1px solid rgba(255,255,255,0.06);color:inherit;padding:8px 10px;border-radius:8px;cursor:pointer}
+    button.primary{background:linear-gradient(90deg,var(--accent),#fb7185);border:none;color:white}
+
+    /* right column */
+    .flow{display:flex;flex-direction:column;gap:12px}
+    .steps{display:flex;gap:8px;align-items:center}
+    .step{padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.02);font-size:13px}
+    .logs{height:220px;overflow:auto;background:rgba(0,0,0,0.25);padding:12px;border-radius:10px;font-family:monospace;font-size:13px;color:#dbeafe}
+
+    .success{color:#0f5132;background:linear-gradient(180deg,rgba(34,197,94,0.08),transparent);padding:8px;border-radius:8px}
+    .muted{color:var(--muted);font-size:13px}
+    footer{grid-column:1/-1;margin-top:8px;color:var(--muted);font-size:12px}
+    @media (max-width:880px){.card{grid-template-columns:1fr;}
+    .device{order:2}}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="device panel">
+      <div>
+        <h1>Heartbeat Patch</h1>
+        <p class="lead">Demo — simulate pairing a heartbeat patch and using it as a second-factor authenticator.</p>
+      </div>
+
+      <div class="patch" aria-live="polite">
+        <div style="display:flex;align-items:center;gap:12px;width:100%;justify-content:space-between">
+          <div class="heartbeat">
+            <div class="pulse" id="pulse">❤</div>
+            <div>
+              <div class="muted">Current rate</div>
+              <div class="rate" id="rate">-- BPM</div>
+            </div>
+          </div>
+
+          <div style="text-align:right">
+            <div class="muted">Connection</div>
+            <div id="conn">Disconnected</div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px;display:flex;gap:8px" class="controls">
+          <button id="connectBtn">Connect</button>
+          <button id="pairBtn">Pair & Register</button>
+          <button id="authBtn" class="primary">Authenticate</button>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px">
+        <div class="panel" style="flex:1">
+          <div class="muted">Device info</div>
+          <div style="margin-top:8px">
+            <div><strong id="deviceId">—</strong></div>
+            <div class="muted" id="pubKey">public key: —</div>
+          </div>
+        </div>
+
+        <div class="panel" style="width:160px;display:grid;place-items:center">
+          <div class="muted">Battery</div>
+          <div id="battery">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow panel">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <h1 style="font-size:16px">Setup & Authentication Flow</h1>
+          <div class="muted">Follow the steps to simulate registration and authentication.</div>
+        </div>
+        <div class="steps">
+          <div class="step">1. Connect</div>
+          <div class="step">2. Pair</div>
+          <div class="step">3. Authenticate</div>
+        </div>
+      </div>
+
+      <div class="logs" id="log">
+        <!-- logs will appear here -->
+      </div>
+
+      <div style="display:flex;gap:8px;align-items:center;justify-content:space-between">
+        <div class="muted">Simulation controls</div>
+        <div style="display:flex;gap:8px">
+          <button id="tickBpm">Simulate Beat</button>
+          <button id="reset">Reset</button>
+        </div>
+      </div>
+
+      <div id="result" style="margin-top:8px"></div>
+    </div>
+
+    <footer>Note: This is a front-end demo only — no real device or cryptography is performed. For production use, implement proper FIDO/WebAuthn flows and secure key handling.</footer>
+  </div>
+
+  <script>
+    // Small demo simulation: no real crypto. Illustrates UX and process.
+    const connectBtn = document.getElementById('connectBtn')
+    const pairBtn = document.getElementById('pairBtn')
+    const authBtn = document.getElementById('authBtn')
+    const rateEl = document.getElementById('rate')
+    const pulse = document.getElementById('pulse')
+    const conn = document.getElementById('conn')
+    const log = document.getElementById('log')
+    const deviceId = document.getElementById('deviceId')
+    const pubKey = document.getElementById('pubKey')
+    const battery = document.getElementById('battery')
+    const result = document.getElementById('result')
+
+    let connected = false
+    let paired = false
+    let currentBpm = 72
+    let batteryLevel = 88
+    let simulatedKey = null
+
+    function addLog(text){
+      const t = document.createElement('div')
+      t.textContent = `[${new Date().toLocaleTimeString()}] ${text}`
+      log.prepend(t)
+    }
+
+    function updateUI(){
+      rateEl.textContent = currentBpm + ' BPM'
+      pulse.style.transform = `scale(${1 + (currentBpm-60)/120})`
+      battery.textContent = batteryLevel + '%'
+      conn.textContent = connected ? 'Connected' : 'Disconnected'
+      deviceId.textContent = connected ? 'HB-' + Math.floor(Math.random()*90000+10000) : '—'
+      pubKey.textContent = simulatedKey ? 'public key: ' + simulatedKey.slice(0,24) + '…' : 'public key: —'
+      if(paired) result.innerHTML = '<div class="success">Device registered as authenticator ✔</div>'
+      else result.innerHTML = ''
+    }
+
+    // Simulate live heartbeat updates
+    setInterval(()=>{
+      if(connected){
+        // small random walk around currentBpm
+        currentBpm = Math.max(48, Math.min(140, Math.round(currentBpm + (Math.random()-0.5)*4)))
+        updateUI()
+      }
+    }, 1500)
+
+    connectBtn.addEventListener('click', ()=>{
+      connected = !connected
+      addLog(connected ? 'Paired with heartbeat patch (simulated).' : 'Disconnected device.')
+      updateUI()
+    })
+
+    pairBtn.addEventListener('click', ()=>{
+      if(!connected){ addLog('Cannot pair: device not connected.'); return }
+      // simulate device key generation & server exchange
+      simulatedKey = 'pub_' + Math.random().toString(36).slice(2,42)
+      paired = true
+      addLog('Completed pairing & registration. Public key generated.')
+      updateUI()
+    })
+
+    authBtn.addEventListener('click', ()=>{
+      if(!paired){ addLog('Authentication failed: no registered authenticator.'); return }
+      // simulate a short authentication challenge that verifies heartbeat within range
+      addLog('Authentication challenge started (simulated). Sampling heartbeat...')
+      // sample a few readings
+      const samples = Array.from({length:6},()=>Math.round(currentBpm + (Math.random()-0.5)*6))
+      addLog('Collected BPM samples: ' + samples.join(', '))
+
+      // naive check: average is within expected biometric window (demo only)
+      const avg = Math.round(samples.reduce((a,b)=>a+b,0)/samples.length)
+      addLog('Average BPM: ' + avg)
+
+      // For demo, success if avg between 50 & 120
+      if(avg >= 50 && avg <= 120){
+        addLog('Authentication successful — heartbeat matches registered signal.')
+        result.innerHTML = '<div class="success">Authenticated successfully ✔</div>'
+      } else {
+        addLog('Authentication failed — heartbeat outside acceptable range.')
+        result.innerHTML = '<div style="color:#f97316">Authentication failed ✖</div>'
+      }
+    })
+
+    document.getElementById('tickBpm').addEventListener('click', ()=>{
+      // manual simulate a beat (e.g., user touches device to show liveliness)
+      currentBpm = Math.max(48, Math.min(140, Math.round(60 + Math.random()*60)))
+      batteryLevel = Math.max(5, batteryLevel - Math.round(Math.random()*2))
+      addLog('Manual beat simulated: ' + currentBpm + ' BPM')
+      updateUI()
+    })
+
+    document.getElementById('reset').addEventListener('click', ()=>{
+      connected = false; paired = false; simulatedKey = null; batteryLevel = 88; currentBpm = 72; addLog('Reset demo state.'); updateUI()
+    })
+
+    // initial UI
+    updateUI()
+    addLog('Demo loaded. Click Connect to begin.')
+  </script>
+</body>
+</html>
