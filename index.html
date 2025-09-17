@@ -120,9 +120,95 @@
     <footer>Note: This is a front-end demo only — no real device or cryptography is performed. For production use, implement proper FIDO/WebAuthn flows and secure key handling.</footer>
   </div>
 
-  <!-- keep script unchanged -->
+  <!-- Restored JavaScript -->
   <script>
-    /* original JavaScript stays exactly the same */
+    const connectBtn = document.getElementById('connectBtn')
+    const pairBtn = document.getElementById('pairBtn')
+    const authBtn = document.getElementById('authBtn')
+    const rateEl = document.getElementById('rate')
+    const pulse = document.getElementById('pulse')
+    const conn = document.getElementById('conn')
+    const log = document.getElementById('log')
+    const deviceId = document.getElementById('deviceId')
+    const pubKey = document.getElementById('pubKey')
+    const battery = document.getElementById('battery')
+    const result = document.getElementById('result')
+
+    let connected = false
+    let paired = false
+    let currentBpm = 72
+    let batteryLevel = 88
+    let simulatedKey = null
+
+    function addLog(text){
+      const t = document.createElement('div')
+      t.textContent = `[${new Date().toLocaleTimeString()}] ${text}`
+      log.prepend(t)
+    }
+
+    function updateUI(){
+      rateEl.textContent = currentBpm + ' BPM'
+      pulse.style.transform = `scale(${1 + (currentBpm-60)/120})`
+      battery.textContent = batteryLevel + '%'
+      conn.textContent = connected ? 'Connected' : 'Disconnected'
+      deviceId.textContent = connected ? 'HB-' + Math.floor(Math.random()*90000+10000) : '—'
+      pubKey.textContent = simulatedKey ? 'public key: ' + simulatedKey.slice(0,24) + '…' : 'public key: —'
+      if(paired) result.innerHTML = '<div class="success">Device registered as authenticator ✔</div>'
+      else result.innerHTML = ''
+    }
+
+    setInterval(()=>{
+      if(connected){
+        currentBpm = Math.max(48, Math.min(140, Math.round(currentBpm + (Math.random()-0.5)*4)))
+        updateUI()
+      }
+    }, 1500)
+
+    connectBtn.addEventListener('click', ()=>{
+      connected = !connected
+      addLog(connected ? 'Paired with heartbeat patch (simulated).' : 'Disconnected device.')
+      updateUI()
+    })
+
+    pairBtn.addEventListener('click', ()=>{
+      if(!connected){ addLog('Cannot pair: device not connected.'); return }
+      simulatedKey = 'pub_' + Math.random().toString(36).slice(2,42)
+      paired = true
+      addLog('Completed pairing & registration. Public key generated.')
+      updateUI()
+    })
+
+    authBtn.addEventListener('click', ()=>{
+      if(!paired){ addLog('Authentication failed: no registered authenticator.'); return }
+      addLog('Authentication challenge started (simulated). Sampling heartbeat...')
+      const samples = Array.from({length:6},()=>Math.round(currentBpm + (Math.random()-0.5)*6))
+      addLog('Collected BPM samples: ' + samples.join(', '))
+      const avg = Math.round(samples.reduce((a,b)=>a+b,0)/samples.length)
+      addLog('Average BPM: ' + avg)
+      if(avg >= 50 && avg <= 120){
+        addLog('Authentication successful — heartbeat matches registered signal.')
+        result.innerHTML = '<div class="success">Authenticated successfully ✔</div>'
+      } else {
+        addLog('Authentication failed — heartbeat outside acceptable range.')
+        result.innerHTML = '<div style="color:#f97316">Authentication failed ✖</div>'
+      }
+    })
+
+    document.getElementById('tickBpm').addEventListener('click', ()=>{
+      currentBpm = Math.max(48, Math.min(140, Math.round(60 + Math.random()*60)))
+      batteryLevel = Math.max(5, batteryLevel - Math.round(Math.random()*2))
+      addLog('Manual beat simulated: ' + currentBpm + ' BPM')
+      updateUI()
+    })
+
+    document.getElementById('reset').addEventListener('click', ()=>{
+      connected = false; paired = false; simulatedKey = null; batteryLevel = 88; currentBpm = 72;
+      addLog('Reset demo state.');
+      updateUI()
+    })
+
+    updateUI()
+    addLog('Demo loaded. Click Connect to begin.')
   </script>
 </body>
 </html>
